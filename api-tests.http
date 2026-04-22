@@ -1,0 +1,119 @@
+### RCA System – API Test Collection
+### Install "REST Client" extension (humao.rest-client) to run these
+
+@base = http://localhost:8000/api
+
+# ─────────────────────────────────────────────
+# HEALTH
+# ─────────────────────────────────────────────
+
+### Health check
+GET {{base}}/health
+
+# ─────────────────────────────────────────────
+# INCIDENTS
+# ─────────────────────────────────────────────
+
+### Create incident (auto-triggers GPT-4o RCA)
+POST {{base}}/incidents/
+Content-Type: application/json
+
+{
+  "title": "PostgreSQL connection pool exhausted on order-service",
+  "service": "order-service",
+  "severity": "critical",
+  "environment": "production",
+  "error_logs": "ERROR: remaining connection slots are reserved for non-replication superuser\nDETAIL: connection pool exhausted 100/100",
+  "stack_trace": "at pool.connect (/app/node_modules/pg-pool/index.js:130:13)\nat OrderService.createOrder (/app/src/orders.js:45:22)",
+  "metrics_snapshot": {
+    "cpu_percent": 78.5,
+    "memory_percent": 62.1,
+    "disk_percent": 44.0,
+    "error_rate": 142.3,
+    "latency_p95_ms": 8420.0,
+    "request_rate": 850.0
+  },
+  "alert_source": "PagerDuty",
+  "auto_analyze": true
+}
+
+### List all incidents
+GET {{base}}/incidents/
+
+### List critical incidents only
+GET {{base}}/incidents/?severity=critical
+
+### List open incidents
+GET {{base}}/incidents/?status=open
+
+### Dashboard stats
+GET {{base}}/incidents/dashboard
+
+### Get single incident (replace ID)
+GET {{base}}/incidents/YOUR-INCIDENT-UUID-HERE
+
+### Resolve an incident (replace ID)
+PATCH {{base}}/incidents/YOUR-INCIDENT-UUID-HERE
+Content-Type: application/json
+
+{
+  "status": "resolved"
+}
+
+### Delete incident (replace ID)
+DELETE {{base}}/incidents/YOUR-INCIDENT-UUID-HERE
+
+# ─────────────────────────────────────────────
+# ANALYSIS
+# ─────────────────────────────────────────────
+
+### Manually trigger RCA for existing incident (replace ID)
+POST {{base}}/analysis/trigger
+Content-Type: application/json
+
+{
+  "incident_id": "YOUR-INCIDENT-UUID-HERE"
+}
+
+### Ad-hoc RCA from raw logs (no incident record)
+POST {{base}}/analysis/manual
+Content-Type: application/json
+
+{
+  "service": "payment-service",
+  "error_logs": "FATAL: process out of memory\n    at Object.createPayment (/app/src/payment.js:142:18)\n    at processTicksAndRejections (node:internal/process/task_queues:95:5)\nERROR: JavaScript heap out of memory",
+  "stack_trace": "RangeError: Maximum call stack size exceeded\n    at PaymentProcessor.retry (/app/src/payment.js:88:14)",
+  "metrics": {
+    "cpu_percent": 91.2,
+    "memory_percent": 98.7,
+    "error_rate": 23.1,
+    "latency_p95_ms": 12400.0
+  }
+}
+
+### Verify an RCA as human-reviewed (replace ID)
+PATCH {{base}}/analysis/YOUR-RCA-UUID-HERE/verify
+
+# ─────────────────────────────────────────────
+# METRICS
+# ─────────────────────────────────────────────
+
+### Ingest metrics snapshot
+POST {{base}}/metrics/
+Content-Type: application/json
+
+{
+  "service": "order-service",
+  "cpu_percent": 78.5,
+  "memory_percent": 62.1,
+  "disk_percent": 44.0,
+  "error_rate": 142.3,
+  "latency_p95_ms": 8420.0,
+  "request_rate": 850.0
+}
+
+### Get metrics history
+GET {{base}}/metrics/
+
+### Get metrics for a specific service
+GET {{base}}/metrics/?service=order-service
